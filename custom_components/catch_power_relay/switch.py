@@ -51,7 +51,7 @@ class CatchScheduleOverrideSwitch(
         self._attr_unique_id = (
             f"{entry.unique_id}_schedule_override_{slot + 1}_active"
         )
-        self._attr_translation_key = f"schedule_override_{slot + 1}_active"
+        self._attr_name = f"Override {slot + 1}"
         self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_BLUETOOTH, entry.unique_id)},
             name=entry.title,

@@ -48,7 +48,7 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
             update_interval=timedelta(seconds=UPDATE_INTERVAL_SECONDS),
         )
         self._address: str = entry.unique_id  # BT MAC address
-        self._write_lock = asyncio.Lock()
+        self._ble_lock = asyncio.Lock()
         self.device_config: DeviceConfig | None = None
 
     async def _ble_session(self, commands: list[bytes]) -> list[bytes]:
@@ -79,7 +79,9 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
             _LOGGER.debug("Connecting to %s", self._address)
             async with BleakClient(ble_device) as client:
                 _LOGGER.debug("Connected, starting notifications")
-                await client.start_notify(CHARACTERISTIC_UUID, _notification_handler)
+                await client.start_notify(
+                    CHARACTERISTIC_UUID, _notification_handler
+                )
                 for i, command in enumerate(commands):
                     opcode = command[0]
                     _LOGGER.debug(
@@ -130,7 +132,8 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
             _LOGGER.debug("Config not loaded, will read in same session")
             commands.append(build_command_packet(OPCODE_READ_CONFIG))
 
-        responses = await self._ble_session(commands)
+        async with self._ble_lock:
+            responses = await self._ble_session(commands)
 
         if need_config and len(responses) > 1:
             try:
@@ -164,7 +167,7 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
 
     async def async_save_config(self, modified_raw: bytearray) -> None:
         """Save modified config to device and re-read to verify."""
-        async with self._write_lock:
+        async with self._ble_lock:
             save_packet = build_save_config_packet(bytes(modified_raw))
             read_packet = build_command_packet(OPCODE_READ_CONFIG)
             responses = await self._ble_session([save_packet, read_packet])

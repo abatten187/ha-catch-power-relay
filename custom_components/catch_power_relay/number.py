@@ -37,7 +37,7 @@ class CatchNumberEntityDescription(NumberEntityDescription):
 EXPORT_CONTROL_NUMBERS: tuple[CatchNumberEntityDescription, ...] = (
     CatchNumberEntityDescription(
         key="export_above_threshold",
-        translation_key="export_above_threshold",
+        name="Above threshold",
         icon="mdi:flash",
         native_unit_of_measurement=UnitOfPower.WATT,
         native_min_value=-100000,
@@ -50,7 +50,7 @@ EXPORT_CONTROL_NUMBERS: tuple[CatchNumberEntityDescription, ...] = (
     ),
     CatchNumberEntityDescription(
         key="export_below_threshold",
-        translation_key="export_below_threshold",
+        name="Below threshold",
         icon="mdi:flash",
         native_unit_of_measurement=UnitOfPower.WATT,
         native_min_value=-100000,
@@ -63,7 +63,7 @@ EXPORT_CONTROL_NUMBERS: tuple[CatchNumberEntityDescription, ...] = (
     ),
     CatchNumberEntityDescription(
         key="export_above_time",
-        translation_key="export_above_time",
+        name="Above response time",
         icon="mdi:timer",
         native_unit_of_measurement=UnitOfTime.MINUTES,
         native_min_value=0,
@@ -76,7 +76,7 @@ EXPORT_CONTROL_NUMBERS: tuple[CatchNumberEntityDescription, ...] = (
     ),
     CatchNumberEntityDescription(
         key="export_below_time",
-        translation_key="export_below_time",
+        name="Below response time",
         icon="mdi:timer",
         native_unit_of_measurement=UnitOfTime.MINUTES,
         native_min_value=0,
@@ -89,7 +89,7 @@ EXPORT_CONTROL_NUMBERS: tuple[CatchNumberEntityDescription, ...] = (
     ),
     CatchNumberEntityDescription(
         key="export_min_on_time",
-        translation_key="export_min_on_time",
+        name="Min on time",
         icon="mdi:timer-outline",
         native_unit_of_measurement=UnitOfTime.MINUTES,
         native_min_value=0,
