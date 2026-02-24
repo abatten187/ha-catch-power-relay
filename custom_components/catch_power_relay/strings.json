@@ -12,5 +12,16 @@
         "description": "Do you want to set up {name}?"
       }
     }
+  },
+  "entity": {
+    "sensor": {
+      "voltage_r": { "name": "Voltage" },
+      "current_r": { "name": "Current" },
+      "power_r": { "name": "Power" },
+      "power_factor_r": { "name": "Power factor" },
+      "frequency_r": { "name": "Frequency" },
+      "energy_export_r": { "name": "Energy exported" },
+      "energy_import_r": { "name": "Energy imported" }
+    }
   }
 }

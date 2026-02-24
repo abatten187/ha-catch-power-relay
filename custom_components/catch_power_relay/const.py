@@ -1,3 +1,15 @@
 """Constants for the Catch Power Relay integration."""
 
 DOMAIN = "catch_power_relay"
+
+# BLE Service and Characteristic UUIDs
+SERVICE_UUID = "49535343-FE7D-4AE5-8FA9-9FAFD205E455"
+CHARACTERISTIC_UUID = "49535343-1e4d-4bd9-ba61-23c647249616"
+
+# Protocol
+BUFFER_LEN = 255
+OPCODE_LIVE_DATA = 0x03
+
+# Polling
+UPDATE_INTERVAL_SECONDS = 30
+DEVICE_TIMEOUT_SECONDS = 15

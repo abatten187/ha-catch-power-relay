@@ -2,22 +2,37 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+
+from .coordinator import CatchPowerRelayCoordinator
+
+PLATFORMS: list[Platform] = [Platform.SENSOR]
+
+type CatchPowerRelayConfigEntry = ConfigEntry[CatchPowerRelayData]
+
+
+@dataclass
+class CatchPowerRelayData:
+    """Runtime data for the Catch Power Relay integration."""
+
+    coordinator: CatchPowerRelayCoordinator
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Catch Power Relay from a config entry."""
-    device_registry = dr.async_get(hass)
-    device_registry.async_get_or_create(
-        config_entry_id=entry.entry_id,
-        connections={(dr.CONNECTION_BLUETOOTH, entry.unique_id)},
-        name=entry.title,
-    )
+    coordinator = CatchPowerRelayCoordinator(hass, entry)
+    await coordinator.async_config_entry_first_refresh()
+
+    entry.runtime_data = CatchPowerRelayData(coordinator=coordinator)
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
