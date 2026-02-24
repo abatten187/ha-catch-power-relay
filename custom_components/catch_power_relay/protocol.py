@@ -9,7 +9,13 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass
 
-from .const import BUFFER_LEN, OPCODE_LIVE_DATA
+from .const import (
+    BUFFER_LEN,
+    OPCODE_LIVE_DATA,
+    OPCODE_READ_CONFIG,
+    OPCODE_SAVE_CONFIG,
+    SCHEDULE_OVERRIDE_OFFSETS,
+)
 
 # Modbus CRC-16 lookup tables (from the CATCH Configurator Android app)
 _CRC_HI_TABLE = [
@@ -159,3 +165,90 @@ def parse_live_data(response: bytes) -> LiveData:
         duty_cycle=response[55],
         control_mode=response[56],
     )
+
+
+@dataclass(frozen=True)
+class ScheduleOverride:
+    """Parsed schedule override slot."""
+
+    active: bool
+    override_type: int  # 1=Export Control, 2=Turn On, 3=Turn Off, 4=Top Up
+    start: int  # minutes from midnight
+    stop: int  # minutes from midnight
+
+
+@dataclass(frozen=True)
+class ExportControl:
+    """Parsed export control settings."""
+
+    min_on_time: int  # minutes
+    above_threshold: int  # watts
+    above_time: int  # minutes
+    below_threshold: int  # watts
+    below_time: int  # minutes
+
+
+@dataclass
+class DeviceConfig:
+    """Full device config with raw bytes preserved for round-trip writes."""
+
+    raw: bytes
+    export_control: ExportControl
+    schedule_overrides: tuple[
+        ScheduleOverride, ScheduleOverride, ScheduleOverride, ScheduleOverride
+    ]
+
+
+def parse_device_config(response: bytes) -> DeviceConfig:
+    """Parse a 255-byte config response (opcode 0x01).
+
+    Raises ValueError on invalid data.
+    """
+    if len(response) != BUFFER_LEN:
+        raise ValueError(f"Expected {BUFFER_LEN} bytes, got {len(response)}")
+    if not _verify_response_crc(response):
+        raise ValueError("CRC verification failed")
+    if response[0] != OPCODE_READ_CONFIG:
+        raise ValueError(
+            f"Expected opcode 0x{OPCODE_READ_CONFIG:02X}, got 0x{response[0]:02X}"
+        )
+
+    export_control = ExportControl(
+        min_on_time=struct.unpack_from("<H", response, 64)[0],
+        above_threshold=struct.unpack_from("<i", response, 66)[0],
+        above_time=struct.unpack_from("<H", response, 70)[0],
+        below_threshold=struct.unpack_from("<i", response, 72)[0],
+        below_time=struct.unpack_from("<H", response, 76)[0],
+    )
+
+    overrides: list[ScheduleOverride] = []
+    for offset in SCHEDULE_OVERRIDE_OFFSETS:
+        overrides.append(
+            ScheduleOverride(
+                active=bool(response[offset]),
+                override_type=struct.unpack_from("<H", response, offset + 1)[0],
+                start=struct.unpack_from("<H", response, offset + 3)[0],
+                stop=struct.unpack_from("<H", response, offset + 5)[0],
+            )
+        )
+
+    return DeviceConfig(
+        raw=response,
+        export_control=export_control,
+        schedule_overrides=tuple(overrides),  # type: ignore[arg-type]
+    )
+
+
+def build_save_config_packet(raw: bytes) -> bytes:
+    """Build a save config packet from modified config raw bytes.
+
+    Changes opcode to SAVE_CONFIG and recalculates CRC.
+    """
+    if len(raw) != BUFFER_LEN:
+        raise ValueError(f"Expected {BUFFER_LEN} bytes, got {len(raw)}")
+    packet = bytearray(raw)
+    packet[0] = OPCODE_SAVE_CONFIG
+    crc_hi, crc_lo = _calculate_modbus_crc(packet[:253])
+    packet[253] = crc_hi
+    packet[254] = crc_lo
+    return bytes(packet)

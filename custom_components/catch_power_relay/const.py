@@ -8,7 +8,27 @@ CHARACTERISTIC_UUID = "49535343-1e4d-4bd9-ba61-23c647249616"
 
 # Protocol
 BUFFER_LEN = 255
+OPCODE_READ_CONFIG = 0x01
+OPCODE_SAVE_CONFIG = 0x02
 OPCODE_LIVE_DATA = 0x03
+
+# Config byte offsets: Export control (bytes 64-77)
+CONFIG_EXPORT_MIN_ON_TIME_OFFSET = 64
+CONFIG_EXPORT_ABOVE_THRESHOLD_OFFSET = 66
+CONFIG_EXPORT_ABOVE_TIME_OFFSET = 70
+CONFIG_EXPORT_BELOW_THRESHOLD_OFFSET = 72
+CONFIG_EXPORT_BELOW_TIME_OFFSET = 76
+
+# Schedule override slot offsets (7 bytes each)
+SCHEDULE_OVERRIDE_OFFSETS = (84, 91, 98, 105)
+
+# Override type mapping (value -> display name)
+OVERRIDE_TYPES: dict[int, str] = {
+    1: "Export Control",
+    2: "Turn On",
+    3: "Turn Off",
+    4: "Top Up",
+}
 
 # Polling
 UPDATE_INTERVAL_SECONDS = 30

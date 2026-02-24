@@ -98,7 +98,6 @@ PHASE_R_SENSORS: tuple[CatchSensorEntityDescription, ...] = (
     ),
 )
 
-
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,

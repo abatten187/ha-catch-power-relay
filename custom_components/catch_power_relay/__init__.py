@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 
 from homeassistant.config_entries import ConfigEntry
@@ -10,7 +11,15 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import CatchPowerRelayCoordinator
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [
+    Platform.SENSOR,
+    Platform.SWITCH,
+    Platform.SELECT,
+    Platform.TIME,
+    Platform.NUMBER,
+]
 
 type CatchPowerRelayConfigEntry = ConfigEntry[CatchPowerRelayData]
 

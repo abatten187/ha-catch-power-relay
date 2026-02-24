@@ -22,6 +22,35 @@
       "frequency_r": { "name": "Frequency" },
       "energy_export_r": { "name": "Energy exported" },
       "energy_import_r": { "name": "Energy imported" }
+    },
+    "switch": {
+      "schedule_override_1_active": { "name": "Override 1" },
+      "schedule_override_2_active": { "name": "Override 2" },
+      "schedule_override_3_active": { "name": "Override 3" },
+      "schedule_override_4_active": { "name": "Override 4" }
+    },
+    "select": {
+      "schedule_override_1_type": { "name": "Override 1 type" },
+      "schedule_override_2_type": { "name": "Override 2 type" },
+      "schedule_override_3_type": { "name": "Override 3 type" },
+      "schedule_override_4_type": { "name": "Override 4 type" }
+    },
+    "time": {
+      "schedule_override_1_start": { "name": "Override 1 start" },
+      "schedule_override_1_stop": { "name": "Override 1 stop" },
+      "schedule_override_2_start": { "name": "Override 2 start" },
+      "schedule_override_2_stop": { "name": "Override 2 stop" },
+      "schedule_override_3_start": { "name": "Override 3 start" },
+      "schedule_override_3_stop": { "name": "Override 3 stop" },
+      "schedule_override_4_start": { "name": "Override 4 start" },
+      "schedule_override_4_stop": { "name": "Override 4 stop" }
+    },
+    "number": {
+      "export_above_threshold": { "name": "Above threshold" },
+      "export_below_threshold": { "name": "Below threshold" },
+      "export_above_time": { "name": "Above response time" },
+      "export_below_time": { "name": "Below response time" },
+      "export_min_on_time": { "name": "Min on time" }
     }
   }
 }
