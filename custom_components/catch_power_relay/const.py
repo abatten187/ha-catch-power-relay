@@ -30,6 +30,26 @@ OVERRIDE_TYPES: dict[int, str] = {
     4: "Top Up",
 }
 
+# Control mode mapping (live data byte 56)
+CONTROL_MODES: dict[int, str] = {
+    0: "Default",
+    1: "Export",
+    2: "On",
+    3: "Off",
+    4: "Top Up",
+    5: "Voltage",
+    6: "Frequency",
+}
+
+# Server/WiFi status mapping (live data offset 86)
+SERVER_STATUS_MODES: dict[int, str] = {
+    0: "No WiFi",
+    1: "WiFi",
+    2: "IP Assigned",
+    3: "IP Conflict",
+    4: "Server Good",
+}
+
 # Polling
 UPDATE_INTERVAL_SECONDS = 30
 DEVICE_TIMEOUT_SECONDS = 15

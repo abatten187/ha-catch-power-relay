@@ -129,6 +129,29 @@ class LiveData:
     duty_cycle: int  # %
     control_mode: int  # 0=Default, 1=Export, 2=On, 3=Off, 4=TopUp, 5=Voltage, 6=Frequency
 
+    # RS485 stats
+    rs485_inverterlock: int
+    rs485_signalfound: int
+    rs485_rcv_packets: int
+    rs485_crc_errors: int
+    rs485_timeout: int
+    rs485_notmymessage: int
+
+    # Device identity
+    module_type: int
+    serial_number: int
+    fw_version: int
+
+    # WiFi/server state
+    server_status: int
+    my_ip: str
+    server_ip: str
+
+    # Cloud tethering
+    cloud_power: float  # W
+    cloud_tethered: int
+    tether_msg_count: int
+
 
 def parse_live_data(response: bytes) -> LiveData:
     """Parse a 255-byte live data response.
@@ -164,6 +187,25 @@ def parse_live_data(response: bytes) -> LiveData:
         runtime_minutes=struct.unpack_from("<H", response, 53)[0],
         duty_cycle=response[55],
         control_mode=response[56],
+        # RS485 stats
+        rs485_inverterlock=response[57],
+        rs485_signalfound=struct.unpack_from("<H", response, 58)[0],
+        rs485_rcv_packets=struct.unpack_from("<H", response, 60)[0],
+        rs485_crc_errors=struct.unpack_from("<H", response, 137)[0],
+        rs485_timeout=struct.unpack_from("<H", response, 139)[0],
+        rs485_notmymessage=struct.unpack_from("<H", response, 143)[0],
+        # Device identity
+        module_type=struct.unpack_from("<H", response, 62)[0],
+        serial_number=struct.unpack_from("<H", response, 64)[0],
+        fw_version=struct.unpack_from("<H", response, 66)[0],
+        # WiFi/server state
+        server_status=struct.unpack_from("<H", response, 86)[0],
+        my_ip=response[88:104].split(b"\x00")[0].decode("ascii", errors="replace"),
+        server_ip=response[104:120].split(b"\x00")[0].decode("ascii", errors="replace"),
+        # Cloud tethering
+        cloud_power=float(struct.unpack_from("<i", response, 120)[0]),
+        cloud_tethered=response[124],
+        tether_msg_count=struct.unpack_from("<H", response, 135)[0],
     )
 
 
