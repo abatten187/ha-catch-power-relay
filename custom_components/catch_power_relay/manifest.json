@@ -7,11 +7,12 @@
       "manufacturer_data_start": [39, 20]
     }
   ],
-  "codeowners": [],
+  "codeowners": ["@abatten187"],
   "config_flow": true,
   "dependencies": ["bluetooth", "bluetooth_adapters"],
-  "documentation": "https://github.com/alexanderbatten/ha-catch-power-relay",
+  "documentation": "https://github.com/abatten187/ha-catch-power-relay",
   "integration_type": "device",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/abatten187/ha-catch-power-relay/issues",
   "version": "0.2.0"
 }
