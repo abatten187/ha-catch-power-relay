@@ -8,6 +8,10 @@ from datetime import timedelta
 
 from bleak import BleakClient
 from bleak.exc import BleakError
+from bleak_retry_connector import (
+    BleakClientWithServiceCache,
+    establish_connection,
+)
 
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
@@ -49,10 +53,24 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
         )
         self._address: str = entry.unique_id  # BT MAC address
         self._ble_lock = asyncio.Lock()
+        self._client: BleakClient | None = None
+        self._response_data = bytearray()
+        self._response_event = asyncio.Event()
         self.device_config: DeviceConfig | None = None
 
-    async def _ble_session(self, commands: list[bytes]) -> list[bytes]:
-        """Send multiple commands in one BLE connection, return responses."""
+    def _notification_handler(self, _sender: int, data: bytearray) -> None:
+        self._response_data.extend(data)
+        if len(self._response_data) >= BUFFER_LEN:
+            self._response_event.set()
+
+    def _on_disconnect(self, _client: BleakClient) -> None:
+        _LOGGER.debug("BLE disconnected from %s", self._address)
+        self._client = None
+
+    async def _ensure_connected(self) -> BleakClient:
+        if self._client is not None and self._client.is_connected:
+            return self._client
+
         ble_device = bluetooth.async_ble_device_from_address(
             self.hass, self._address, connectable=True
         )
@@ -61,60 +79,73 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
                 f"Could not find CATCH device with address {self._address}"
             )
 
-        responses: list[bytes] = []
-        response_data = bytearray()
-        response_event = asyncio.Event()
+        _LOGGER.debug("Connecting to %s", self._address)
+        client = await establish_connection(
+            BleakClientWithServiceCache,
+            ble_device,
+            self._address,
+            disconnected_callback=self._on_disconnect,
+        )
+        await client.start_notify(
+            CHARACTERISTIC_UUID, self._notification_handler
+        )
+        self._client = client
+        return client
 
-        def _notification_handler(_sender: int, data: bytearray) -> None:
-            _LOGGER.debug(
-                "Notification chunk: %d bytes (total buffered: %d)",
-                len(data),
-                len(response_data) + len(data),
-            )
-            response_data.extend(data)
-            if len(response_data) >= BUFFER_LEN:
-                response_event.set()
-
+    async def _close_client(self) -> None:
+        client = self._client
+        self._client = None
+        if client is None:
+            return
         try:
-            _LOGGER.debug("Connecting to %s", self._address)
-            async with BleakClient(ble_device) as client:
-                _LOGGER.debug("Connected, starting notifications")
-                await client.start_notify(
-                    CHARACTERISTIC_UUID, _notification_handler
+            await client.disconnect()
+        except BleakError as err:
+            _LOGGER.debug("Error during disconnect: %s", err)
+
+    async def _ble_session(self, commands: list[bytes]) -> list[bytes]:
+        """Send commands over a persistent BLE connection, return responses."""
+        try:
+            client = await self._ensure_connected()
+        except BleakError as err:
+            _LOGGER.debug("BLE connect error: %s", err)
+            await self._close_client()
+            raise UpdateFailed(f"BLE connect error: {err}") from err
+
+        responses: list[bytes] = []
+        try:
+            for i, command in enumerate(commands):
+                opcode = command[0]
+                _LOGGER.debug(
+                    "Sending command %d/%d (opcode 0x%02X)",
+                    i + 1,
+                    len(commands),
+                    opcode,
                 )
-                for i, command in enumerate(commands):
-                    opcode = command[0]
-                    _LOGGER.debug(
-                        "Sending command %d/%d (opcode 0x%02X)",
-                        i + 1,
-                        len(commands),
-                        opcode,
-                    )
-                    response_data.clear()
-                    response_event.clear()
-                    await client.write_gatt_char(
-                        CHARACTERISTIC_UUID, command, response=False
-                    )
-                    _LOGGER.debug("Command sent, waiting for response")
-                    async with asyncio.timeout(DEVICE_TIMEOUT_SECONDS):
-                        await response_event.wait()
-                    resp = bytes(response_data[:BUFFER_LEN])
-                    _LOGGER.debug(
-                        "Response received: %d bytes, opcode 0x%02X",
-                        len(response_data),
-                        resp[0],
-                    )
-                    responses.append(resp)
-                await client.stop_notify(CHARACTERISTIC_UUID)
+                self._response_data.clear()
+                self._response_event.clear()
+                await client.write_gatt_char(
+                    CHARACTERISTIC_UUID, command, response=False
+                )
+                async with asyncio.timeout(DEVICE_TIMEOUT_SECONDS):
+                    await self._response_event.wait()
+                resp = bytes(self._response_data[:BUFFER_LEN])
+                _LOGGER.debug(
+                    "Response received: %d bytes, opcode 0x%02X",
+                    len(self._response_data),
+                    resp[0],
+                )
+                responses.append(resp)
         except TimeoutError as err:
             _LOGGER.debug(
                 "Timeout after sending opcode 0x%02X; received %d bytes so far",
                 commands[len(responses)][0] if len(responses) < len(commands) else 0,
-                len(response_data),
+                len(self._response_data),
             )
+            await self._close_client()
             raise UpdateFailed("Timeout waiting for device response") from err
         except BleakError as err:
             _LOGGER.debug("BLE error: %s", err)
+            await self._close_client()
             raise UpdateFailed(f"BLE communication error: {err}") from err
 
         return responses
@@ -124,7 +155,7 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
 
         On the first successful connection (when device_config is None),
         also reads config in the same BLE session to avoid a second
-        connection that the device may reject.
+        round trip.
         """
         commands = [build_command_packet(OPCODE_LIVE_DATA)]
         need_config = self.device_config is None
@@ -150,14 +181,10 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
     async def async_read_config(self) -> None:
         """Read device config over BLE."""
         _LOGGER.debug("Reading device config")
-        responses = await self._ble_session(
-            [build_command_packet(OPCODE_READ_CONFIG)]
-        )
-        _LOGGER.debug(
-            "Config response: opcode=0x%02X, first 20 bytes=%s",
-            responses[0][0],
-            responses[0][:20].hex(),
-        )
+        async with self._ble_lock:
+            responses = await self._ble_session(
+                [build_command_packet(OPCODE_READ_CONFIG)]
+            )
         try:
             self.device_config = parse_device_config(responses[0])
             _LOGGER.debug("Config parsed successfully")
@@ -178,3 +205,8 @@ class CatchPowerRelayCoordinator(DataUpdateCoordinator[LiveData]):
                     f"Failed to parse config after save: {err}"
                 ) from err
             self.async_update_listeners()
+
+    async def async_close(self) -> None:
+        """Close the BLE connection. Call on integration unload."""
+        async with self._ble_lock:
+            await self._close_client()
