@@ -41,6 +41,20 @@ Once installed, Home Assistant discovers the relay automatically and shows it un
 
 The configuration entities change settings on the relay itself. Each write is read back from the device to verify it, but check your changes in the CATCH app if you are unsure.
 
+## Development
+
+Tests use `pytest-homeassistant-custom-component`, which needs Python 3.14:
+
+```sh
+uv venv -p 3.14 .venv
+uv pip install -p .venv -r requirements_test.txt
+.venv/bin/python scripts/ha_requirements.py > ha_requirements.txt
+uv pip install -p .venv -r ha_requirements.txt
+.venv/bin/pytest
+```
+
+`scripts/ha_requirements.py` installs the pinned requirements of HA's `bluetooth` stack, which the test package leaves out.
+
 ## Licence
 
 [MIT](LICENSE)
