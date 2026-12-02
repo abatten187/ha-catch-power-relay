@@ -27,11 +27,17 @@ Currently the integration only claims/registers devices — no entity platforms 
 
 ## Development
 
-No build tooling, tests, or linting are configured. To develop:
+Tests use `pytest-homeassistant-custom-component`, which needs Python 3.14:
 
-1. Install Home Assistant Core in a Python virtual environment
-2. Symlink or copy `custom_components/catch_power_relay/` into your HA config directory
-3. Restart Home Assistant
+```sh
+uv venv -p 3.14 .venv
+uv pip install -p .venv -r requirements_test.txt
+.venv/bin/python scripts/ha_requirements.py > ha_requirements.txt
+uv pip install -p .venv -r ha_requirements.txt
+.venv/bin/pytest
+```
+
+`scripts/ha_requirements.py` installs the pinned requirements of HA's `bluetooth` stack, which the test package leaves out.
 
 ## HA Integration Conventions
 
